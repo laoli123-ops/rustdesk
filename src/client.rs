@@ -3041,10 +3041,9 @@ impl LoginConfigHandler {
         if get_builtin_option(keys::OPTION_HIDE_TOOLBAR_OS_PASSWORD) == "Y" {
             return String::new();
         }
-        let l = self.lock_after_session_end.v;
         let a = !self.get_option("auto-login").is_empty();
         let p = self.get_option("os-password");
-        if !p.is_empty() && l && a {
+        if !p.is_empty() && a {
             p
         } else {
             "".to_owned()
@@ -5806,8 +5805,12 @@ mod trusted_devices_tests;
 mod auto_login_tests {
     use super::*;
 
+    // Both tests read BUILTIN_SETTINGS, which the first one changes.
+    static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn hidden_os_password_skips_auto_login_with_a_saved_password() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let mut login = LoginConfigHandler::default();
         login.config.lock_after_session_end.v = true;
         let options = &mut login.config.options;
@@ -5826,6 +5829,20 @@ mod auto_login_tests {
 
         assert!(hidden.is_empty());
         assert_eq!(visible, "saved");
+    }
+
+    #[test]
+    fn auto_login_does_not_require_lock_after_session_end() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let mut login = LoginConfigHandler::default();
+        login.config.lock_after_session_end.v = false;
+        let options = &mut login.config.options;
+        options.insert("auto-login".into(), "Y".into());
+        options.insert("os-password".into(), "saved".into());
+        assert_eq!(login.should_auto_login(), "saved");
+
+        login.config.options.remove("auto-login");
+        assert!(login.should_auto_login().is_empty());
     }
 }
 
