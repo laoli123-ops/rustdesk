@@ -3677,6 +3677,13 @@ impl LoginConfigHandler {
             platform: pi.platform.clone(),
         };
         let mut config = self.load_config();
+        // A peer seen for the first time starts with Auto Login on; a saved choice is kept.
+        if !PeerConfig::exists(&self.id) {
+            config
+                .options
+                .entry("auto-login".to_owned())
+                .or_insert_with(|| "Y".to_owned());
+        }
         config.info = serde;
         let password = self.password.clone();
         let password0 = config.password.clone();

@@ -2515,7 +2515,22 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+/// Display defaults of this build: H265 and custom quality at 60 fps. They sit under the user's own
+/// default display settings, which keep winning, and peers already saved keep their settings.
+/// A custom client config loaded afterwards overrides them.
+fn apply_builtin_display_defaults() {
+    let mut defaults = config::DEFAULT_DISPLAY_SETTINGS.write().unwrap();
+    for (k, v) in [
+        (keys::OPTION_CODEC_PREFERENCE, "h265"),
+        (keys::OPTION_IMAGE_QUALITY, "custom"),
+        (keys::OPTION_CUSTOM_FPS, "60"),
+    ] {
+        defaults.entry(k.to_owned()).or_insert_with(|| v.to_owned());
+    }
+}
+
 pub fn load_custom_client() {
+    apply_builtin_display_defaults();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
@@ -2614,6 +2629,7 @@ pub fn get_dst_align_rgba() -> usize {
 }
 
 pub fn read_custom_client(config: &str) {
+    apply_builtin_display_defaults();
     let Ok(data) = decode64(config) else {
         log::error!("Failed to decode custom client config");
         return;
