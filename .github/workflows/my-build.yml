@@ -167,6 +167,13 @@ jobs:
           FEATURES=$(./build.py --flutter --hwcodec --unix-file-copy-paste ${{ env.EXTRA_BUILD_ARGS }} --print-features)
           cargo test --locked --release --lib --features "$FEATURES" auto_login_tests
 
+      - name: Ad-hoc sign the whole app
+        # FlutterMacOS.framework ships signed with Flutter's Team ID; next to an ad-hoc signed main
+        # binary dyld refuses to load it ("different Team IDs"), so the app dies at launch.
+        run: |
+          codesign --force --deep --sign - ./flutter/build/macos/Build/Products/Release/RustDesk.app
+          codesign --verify --deep --strict ./flutter/build/macos/Build/Products/Release/RustDesk.app
+
       - name: Create unsigned dmg
         run: |
           CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
